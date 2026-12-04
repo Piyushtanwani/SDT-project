@@ -3,17 +3,23 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "certificate", uniqueConstraints = {
-    @UniqueConstraint(name = "uk_certificate_user_course", columnNames = {"user_id", "course_id"})
-})
+@Table(name = "certificate", uniqueConstraints = @UniqueConstraint(
+        name = "uq_certificate_learner_course", columnNames = { "user_id", "course_id" }))
 public class Certificate {
+
+    /** The credential stands. */
+    public static final String STATUS_ISSUED = "ISSUED";
+    /** A reviewer took the underlying sitting away, so the credential no longer verifies. */
+    public static final String STATUS_REVOKED = "REVOKED";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @Column(name = "user_id", nullable = false)
+
+    @Column(nullable = false)
     private Long userId; // Links to the user who received the certificate
-    @Column(name = "course_id", nullable = false)
+
+    @Column(nullable = false)
     private Long courseId; // Links to the course for which the certificate was awarded
 
     @Column(nullable = false)
@@ -24,6 +30,56 @@ public class Certificate {
 
     @Column(nullable = false, unique = true)
     private String credentialId; // Unique credential ID for verification
+
+    /** The attempt this credential was earned on, so a result can be re-examined later. */
+    @Column(name = "attempt_id")
+    private Long attemptId;
+
+    /**
+     * Nullable on purpose: this column lands on a table that already holds issued certificates, and
+     * a certificate with no status written on it was never withdrawn. Read it through getStatus().
+     */
+    @Column(name = "status")
+    private String status = STATUS_ISSUED;
+
+    @Column(name = "withdrawn_at")
+    private LocalDateTime withdrawnAt;
+
+    /** In the learner's own words, because they are the ones who have to go ask about it. */
+    @Column(name = "withdrawal_reason", length = 500)
+    private String withdrawalReason;
+
+    public Long getAttemptId() {
+        return attemptId;
+    }
+
+    public void setAttemptId(Long attemptId) {
+        this.attemptId = attemptId;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public LocalDateTime getWithdrawnAt() {
+        return withdrawnAt;
+    }
+
+    public void setWithdrawnAt(LocalDateTime withdrawnAt) {
+        this.withdrawnAt = withdrawnAt;
+    }
+
+    public String getWithdrawalReason() {
+        return withdrawalReason;
+    }
+
+    public void setWithdrawalReason(String withdrawalReason) {
+        this.withdrawalReason = withdrawalReason;
+    }
 
 	public Long getId() {
 		return id;

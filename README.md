@@ -4,6 +4,12 @@ Learn Without Limits is an e-learning platform. Learners work through a Course m
 
 Built for the IT643 Software Design and Testing project.
 
+## Live deployment
+
+| Surface | URL |
+| --- | --- |
+| Web app | https://elearning.bitecodes.com |
+
 ## Team
 
 | Name | GitHub |

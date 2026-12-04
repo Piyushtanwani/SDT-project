@@ -4,11 +4,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.elearning.models.Payment;
 
+import java.util.List;
+
 
 public interface PaymentRepository extends JpaRepository<Payment, Long>{
 
 	Payment findByTransactionId(String transactionId);
 
-	boolean existsByUserIdAndStatus(Long userId, String status);
+	List<Payment> findByUserIdAndStatusAndCertificateIdIsNull(Long userId, String status);
 
 }

@@ -16,7 +16,7 @@ import { DiJava } from "react-icons/di";
 import { BsCodeSquare, BsShield } from "react-icons/bs";
 import { FaGraduationCap, FaMedal } from "react-icons/fa";
 import confetti from "canvas-confetti";
-import { getAuthHeaders, API_BASE_URL } from "../config/api";
+import { getAuthHeaders, API_BASE_URL} from "../config/api";
 
 // Extended course icons with fallback categories
 const courseIcons = {
@@ -69,9 +69,8 @@ export const ShowCertificates = () => {
 
   useEffect(() => {
     const fetchData = async () => {
-      let certFailed = false;
+      setFetchError("");
       try {
-        setFetchError("");
         const certRes = await fetch(`${apiUrl}/api/certificates/user/${userId}`, {
           headers: { ...getAuthHeaders() },
         });
@@ -79,33 +78,29 @@ export const ShowCertificates = () => {
           const certData = await certRes.json();
           setCertificates(Array.isArray(certData) ? certData : []);
         } else {
-          certFailed = true;
           setCertificates([]);
-        }
-
-        const courseRes = await fetch(`${apiUrl}/course/getCourses`);
-        const courseData = await courseRes.json();
-        setCourses(Array.isArray(courseData) ? courseData : []);
-        
-        // Extract unique categories and filter out any undefined values
-        if (Array.isArray(courseData)) {
-          const uniqueCategories = [...new Set(
-            courseData
-              .map(course => course.category)
-              .filter(category => category !== undefined)
-          )];
-          setCategories(uniqueCategories);
-        }
-      } catch (error) {
-        console.error("Error fetching data:", error);
-        certFailed = true;
-        setCertificates([]);
-      } finally {
-        if (certFailed) {
           setFetchError("Couldn't load your certificates. Please check your connection and try again.");
         }
-        setLoading(false);
+      } catch (error) {
+        console.error("Error fetching certificates:", error);
+        setCertificates([]);
+        setFetchError("Couldn't load your certificates. Please check your connection and try again.");
       }
+
+      // The course list only names and groups the certificates a learner already holds. When it
+      // fails, the credentials stay on screen rather than vanishing behind a false error.
+      try {
+        const courseRes = await fetch(`${apiUrl}/course/getCourses`);
+        const courseData = await courseRes.json();
+        if (Array.isArray(courseData)) {
+          setCourses(courseData);
+          setCategories([...new Set(courseData.map((course) => course.category).filter(Boolean))]);
+        }
+      } catch (error) {
+        console.error("Error fetching courses:", error);
+      }
+
+      setLoading(false);
     };
 
     fetchData();
@@ -368,6 +363,19 @@ export const ShowCertificates = () => {
                             <span className="inline-block mt-3 text-xs bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-300 px-2 py-1 rounded-full">
                               {getCourseCategory(certificate.courseId)}
                             </span>
+                            {/* The sitting behind the paper is part of the paper. A learner is shown
+                                the same sentence a verifier reads, so nothing arrives as a surprise
+                                later, in somebody else's words. */}
+                            {certificate.proctoringLine && (
+                              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                                {certificate.proctoringLine}
+                              </p>
+                            )}
+                            {String(certificate.status).toUpperCase() === "REVOKED" && (
+                              <p className="mt-2 text-xs font-semibold text-red-700 dark:text-red-300">
+                                Withdrawn{certificate.withdrawalReason ? `: ${certificate.withdrawalReason}` : ""}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -512,6 +520,19 @@ export const ShowCertificates = () => {
                   {/* Certificate Footer */}
                   <div className="mt-8 border-t border-gray-200 dark:border-gray-600 pt-4 text-sm text-gray-600 dark:text-gray-400">
                     <p>This certificate verifies the completion of the online course as indicated above.</p>
+                    {selectedCertificate.proctoringLine && (
+                      <p className="mt-2 text-xs italic text-gray-700 dark:text-gray-300">
+                        {selectedCertificate.proctoringLine}
+                      </p>
+                    )}
+                    {String(selectedCertificate.status).toUpperCase() === "REVOKED" && (
+                      <p className="mt-3 text-sm font-bold uppercase tracking-wide text-red-700">
+                        Withdrawn — this credential no longer stands
+                        {selectedCertificate.withdrawalReason
+                          ? `: ${selectedCertificate.withdrawalReason}`
+                          : ""}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

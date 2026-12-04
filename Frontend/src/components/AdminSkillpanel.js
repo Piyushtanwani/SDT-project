@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { AnimatePresence } from "framer-motion";
 import Sidebar from "./AdminSlidebar";
-import { API_BASE_URL } from "../config/api";
 import { X, Trash2, Edit, Plus, Search } from "lucide-react";
+import { API_BASE_URL } from "../config/api";
 
 export const AdminSkillPanel = () => {
   const [skills, setSkills] = useState([]);

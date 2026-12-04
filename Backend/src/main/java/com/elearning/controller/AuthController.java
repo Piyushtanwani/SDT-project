@@ -14,6 +14,7 @@ import com.elearning.response_request.LoginResponse;
 import com.elearning.response_request.OtpVerificationRequest;
 import com.elearning.response_request.PublicUserDTO;
 import com.elearning.response_request.UserUpdateDTO;
+import com.elearning.response_request.Whoami;
 import com.elearning.security.JwtService;
 import com.elearning.services.CustomUserDetailsService;
 import com.elearning.services.EmailService;
@@ -54,6 +55,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 @RestController
@@ -308,8 +310,10 @@ public class AuthController {
                     "role", user.getRole() != null ? user.getRole() : "USER"
             ));
         } catch (Exception e) {
+            log.warn("Google sign-in could not be completed", e);
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("success", false, "message", "Google OAuth failed: " + e.getMessage()));
+                    .body(Map.of("success", false,
+                            "message", "Google sign-in did not complete. Please try again, or sign in with your password."));
         }
     }
 
@@ -369,7 +373,13 @@ public class AuthController {
             user.setOtp(otp);
             user.setOtpExpiry(otpService.getOtpExpiryTime());
             userRepository.save(user);
-            java.util.concurrent.CompletableFuture.runAsync(() -> emailService.sendOtpEmail(email, otp));
+            CompletableFuture.runAsync(() -> {
+                try {
+                    emailService.sendOtpEmail(email, otp);
+                } catch (Exception e) {
+                    log.warn("Resend OTP email failed for {}: {}", email, e.toString());
+                }
+            });
         }
         return ResponseEntity.status(HttpStatus.OK)
                 .body("If this email belongs to an unverified account, a new OTP has been sent.");
@@ -389,6 +399,27 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(new ApiResponse(false, "Invalid or expired OTP."));
         }
+    }
+
+        /**
+     * Who the verified token says the caller is.
+     *
+     * A screen that decides "admin" from whatever the browser stored at sign-in can be opened by
+     * editing one value; the guard reads this instead, so the answer comes from the account the
+     * token was signed for.
+     */
+    @GetMapping("/whoami")
+    public ResponseEntity<?> whoami() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getName() == null || "anonymousUser".equals(auth.getName())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse(false, "Authentication required."));
+        }
+        return userRepository.findByEmailIgnoreCase(auth.getName())
+                .map(user -> ResponseEntity.ok(
+                        (Object) new Whoami(user.getId(), user.getUsername(), user.getRole())))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse(false, "This account no longer exists.")));
     }
 
     @GetMapping("/user/{id}")
@@ -412,8 +443,9 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new ApiResponse(false, e.getMessage()));
         } catch (Exception e) {
+            log.warn("Fetching a user failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ApiResponse(false, "Failed to fetch user: " + e.getMessage()));
+                    .body(new ApiResponse(false, "Failed to fetch user."));
         }
     }
 
@@ -434,8 +466,9 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new ApiResponse(false, e.getMessage()));
         } catch (Exception e) {
+            log.warn("Fetching a username failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ApiResponse(false, "Failed to fetch username: " + e.getMessage()));
+                    .body(new ApiResponse(false, "Failed to fetch username."));
         }
     }
 
@@ -505,8 +538,9 @@ public class AuthController {
                     .toList();
             return ResponseEntity.ok(users);
         } catch (Exception e) {
+            log.warn("Fetching the user list failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ApiResponse(false, "Failed to fetch users: " + e.getMessage()));
+                    .body(new ApiResponse(false, "Failed to fetch users."));
         }
     }
 
@@ -527,8 +561,9 @@ public class AuthController {
                     .toList();
             return ResponseEntity.ok(users);
         } catch (Exception e) {
+            log.warn("Filtering the user list failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ApiResponse(false, "Failed to filter users: " + e.getMessage()));
+                    .body(new ApiResponse(false, "Failed to filter users."));
         }
     }
 
@@ -578,8 +613,9 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new ApiResponse(false, e.getMessage()));
         } catch (Exception e) {
+            log.warn("Sending a connection request failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ApiResponse(false, "Failed to send request: " + e.getMessage()));
+                    .body(new ApiResponse(false, "Failed to send request."));
         }
     }
 
@@ -623,8 +659,9 @@ public class AuthController {
             }
             return ResponseEntity.ok(Map.of("statuses", statuses));
         } catch (Exception e) {
+            log.warn("Fetching connection statuses failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ApiResponse(false, "Failed to fetch connection statuses: " + e.getMessage()));
+                    .body(new ApiResponse(false, "Failed to fetch connection statuses."));
         }
     }
 
@@ -632,11 +669,13 @@ public class AuthController {
     public ResponseEntity<?> getPendingRequests(@PathVariable Long userId) {
         try {
             User target = userRepository.findById(userId).orElse(null);
-            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             if (target == null) {
+                // Same shape as the sibling endpoints: an id that is not an account is a 404, and it
+                // never reaches the query below.
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(new ApiResponse(false, "User not found."));
             }
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .body(new ApiResponse(false, "Authentication required."));
@@ -673,8 +712,9 @@ public class AuthController {
             }
             return ResponseEntity.ok(response);
         } catch (Exception e) {
+            log.warn("Fetching pending requests failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ApiResponse(false, "Failed to fetch requests: " + e.getMessage()));
+                    .body(new ApiResponse(false, "Failed to fetch requests."));
         }
     }
 
@@ -710,8 +750,9 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new ApiResponse(false, e.getMessage()));
         } catch (Exception e) {
+            log.warn("Updating a connection failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ApiResponse(false, "Failed to update connection: " + e.getMessage()));
+                    .body(new ApiResponse(false, "Failed to update connection."));
         }
     }
 
@@ -757,8 +798,9 @@ public class AuthController {
             }
             return ResponseEntity.ok(response);
         } catch (Exception e) {
+            log.warn("Fetching connections failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ApiResponse(false, "Failed to fetch connections: " + e.getMessage()));
+                    .body(new ApiResponse(false, "Failed to fetch connections."));
         }
     }
 
