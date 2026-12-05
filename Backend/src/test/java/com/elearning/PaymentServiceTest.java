@@ -114,4 +114,43 @@ class PaymentServiceTest {
                 paymentService.updatePaymentStatus("order_success", "FAILED"));
         verify(paymentRepository, never()).save(any());
     }
+
+    @Test
+    @DisplayName("SEC-06: Rejects unverified SUCCESS transition in updatePaymentStatus")
+    void testUpdatePaymentStatus_RejectsUnverifiedSuccess() {
+        Payment pending = new Payment();
+        pending.setTransactionId("order_pending");
+        pending.setStatus("PENDING");
+        when(paymentRepository.findByTransactionId("order_pending")).thenReturn(pending);
+
+        String result = paymentService.updatePaymentStatus("order_pending", "SUCCESS");
+
+        assertTrue(result.contains("Signature verification required"));
+        assertEquals("PENDING", pending.getStatus());
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Fee ledger prevents repeated fee consumption across multiple certificates")
+    void testCertificateFeeLedger_SpendOnce() {
+        Payment paid = new Payment();
+        paid.setId(42L);
+        paid.setUserId(10L);
+        paid.setAmount(PaymentService.CERTIFICATE_FEE_INR);
+        paid.setStatus("SUCCESS");
+        paid.setCertificateId(null);
+
+        when(paymentRepository.findByUserIdAndStatusAndCertificateIdIsNull(10L, "SUCCESS"))
+                .thenReturn(java.util.List.of(paid))
+                .thenReturn(java.util.List.of(paid))
+                .thenReturn(java.util.Collections.emptyList());
+
+        assertTrue(paymentService.hasUnspentCertificateFee(10L));
+        paymentService.spendCertificateFee(10L, 99L);
+
+        assertEquals(99L, paid.getCertificateId());
+        verify(paymentRepository).save(paid);
+        assertFalse(paymentService.hasUnspentCertificateFee(10L));
+        assertThrows(IllegalStateException.class, () -> paymentService.spendCertificateFee(10L, 100L));
+    }
 }

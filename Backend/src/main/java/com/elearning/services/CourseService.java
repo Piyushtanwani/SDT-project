@@ -39,8 +39,7 @@ public class CourseService {
     }
 
     public String getCourseName(Long id) {
-        Course obj1 = courseRepository.getById(id);
-        return obj1.getName();
+        return getCourseById(id).getName();
     }
 
     public Course getCourseById(Long id) {

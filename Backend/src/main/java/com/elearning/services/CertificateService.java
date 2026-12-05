@@ -1,5 +1,9 @@
 package com.elearning.services;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.elearning.models.Certificate;
@@ -24,13 +28,26 @@ public class CertificateService {
     private final CertificateRepository certificateRepository;
     private final ExamAttemptRepository examAttemptRepository;
     private final PaymentService paymentService;
+    private final Environment environment;
+    private final boolean allowUnconfiguredFreeIssuance;
 
     public CertificateService(CertificateRepository certificateRepository,
                               ExamAttemptRepository examAttemptRepository,
                               PaymentService paymentService) {
+        this(certificateRepository, examAttemptRepository, paymentService, null, true);
+    }
+
+    @Autowired
+    public CertificateService(CertificateRepository certificateRepository,
+                              ExamAttemptRepository examAttemptRepository,
+                              PaymentService paymentService,
+                              Environment environment,
+                              @Value("${app.certificate.allow-unconfigured-free-issuance:false}") boolean allowUnconfiguredFreeIssuance) {
         this.certificateRepository = certificateRepository;
         this.examAttemptRepository = examAttemptRepository;
         this.paymentService = paymentService;
+        this.environment = environment;
+        this.allowUnconfiguredFreeIssuance = allowUnconfiguredFreeIssuance;
     }
 
     public long countCertificatesByCourse(Long courseId) {
@@ -109,7 +126,12 @@ public class CertificateService {
         // claims (design rule 5). The gate only closes where a gateway exists to be paid into: with
         // no Razorpay keys on this server nobody could pay, so issuing stays open rather than
         // holding every learner's result hostage to a payment screen that cannot work.
-        boolean feeRequired = paymentService.isConfigured();
+        boolean inProd = environment != null && environment.acceptsProfiles(Profiles.of("prod"));
+        boolean feeRequired = paymentService.isConfigured() || inProd || !allowUnconfiguredFreeIssuance;
+        if (feeRequired && !paymentService.isConfigured()) {
+            throw new IllegalStateException(
+                    "Certificate payment is required, but payments are not configured on this server.");
+        }
         if (feeRequired && !paymentService.hasUnspentCertificateFee(userId)) {
             throw new IllegalStateException(
                     "The certificate fee has not been received for this account.");

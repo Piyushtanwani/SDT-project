@@ -5,7 +5,10 @@ import com.elearning.models.ExamAttempt;
 import com.elearning.repositories.CertificateRepository;
 import com.elearning.repositories.ExamAttemptRepository;
 import com.elearning.services.CertificateService;
+import com.elearning.models.Payment;
+import com.elearning.repositories.PaymentRepository;
 import com.elearning.services.PaymentService;
+import org.springframework.mock.env.MockEnvironment;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -205,5 +208,80 @@ class CertificateServiceTest {
         when(certificateRepository.save(any(Certificate.class))).thenAnswer(inv -> inv.getArgument(0));
 
         assertEquals(81.0, certificateService.issueCertificate(10L, 20L).getScore());
+    }
+
+    @Test
+    @DisplayName("RULE-05: Production profile rejects certificate issuance when Razorpay is unconfigured")
+    void prodProfileRejectsFreeIssuanceWhenRazorpayUnconfigured() {
+        MockEnvironment prodEnv = new MockEnvironment().withProperty("dummy", "1");
+        prodEnv.setActiveProfiles("prod");
+        CertificateService strictService = new CertificateService(
+                certificateRepository, examAttemptRepository, unconfiguredPayments, prodEnv, true);
+
+        when(certificateRepository.findByUserIdAndCourseId(10L, 20L)).thenReturn(Collections.emptyList());
+        when(examAttemptRepository.findByUserIdAndCourseId(10L, 20L))
+                .thenReturn(List.of(attempt(10L, 20L, 90.0)));
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> strictService.issueCertificate(10L, 20L));
+        assertTrue(ex.getMessage().contains("payments are not configured"));
+        verify(certificateRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("RULE-05: Strict default rejects certificate issuance when Razorpay is unconfigured")
+    void defaultStrictModeRejectsFreeIssuanceWhenRazorpayUnconfigured() {
+        CertificateService strictService = new CertificateService(
+                certificateRepository, examAttemptRepository, unconfiguredPayments, new MockEnvironment(), false);
+
+        when(certificateRepository.findByUserIdAndCourseId(10L, 20L)).thenReturn(Collections.emptyList());
+        when(examAttemptRepository.findByUserIdAndCourseId(10L, 20L))
+                .thenReturn(List.of(attempt(10L, 20L, 90.0)));
+
+        assertThrows(IllegalStateException.class, () -> strictService.issueCertificate(10L, 20L));
+        verify(certificateRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("RULE-05: Valid verified fee issues certificate once and rejects reuse of spent fee")
+    void verifiedPaymentIssuesOnceAndCannotBeReused() {
+        PaymentRepository paymentRepo = mock(PaymentRepository.class);
+        PaymentService configuredPayments = new PaymentService(paymentRepo, "rzp_test_key", "rzp_test_secret");
+        MockEnvironment prodEnv = new MockEnvironment();
+        prodEnv.setActiveProfiles("prod");
+        CertificateService strictService = new CertificateService(
+                certificateRepository, examAttemptRepository, configuredPayments, prodEnv, false);
+
+        Payment paid = new Payment();
+        paid.setId(55L);
+        paid.setUserId(10L);
+        paid.setAmount(PaymentService.CERTIFICATE_FEE_INR);
+        paid.setStatus("SUCCESS");
+        paid.setCertificateId(null);
+
+        when(certificateRepository.findByUserIdAndCourseId(10L, 20L)).thenReturn(Collections.emptyList());
+        when(certificateRepository.findByUserIdAndCourseId(10L, 21L)).thenReturn(Collections.emptyList());
+        when(examAttemptRepository.findByUserIdAndCourseId(10L, 20L))
+                .thenReturn(List.of(attempt(10L, 20L, 90.0)));
+        when(examAttemptRepository.findByUserIdAndCourseId(10L, 21L))
+                .thenReturn(List.of(attempt(10L, 21L, 92.0)));
+        when(paymentRepo.findByUserIdAndStatusAndCertificateIdIsNull(10L, "SUCCESS"))
+                .thenReturn(List.of(paid))
+                .thenReturn(List.of(paid))
+                .thenReturn(Collections.emptyList());
+        when(certificateRepository.getByCredentialId(any())).thenReturn(null);
+        when(certificateRepository.save(any(Certificate.class))).thenAnswer(inv -> {
+            Certificate saved = inv.getArgument(0);
+            saved.setId(88L);
+            return saved;
+        });
+
+        Certificate first = strictService.issueCertificate(10L, 20L);
+        assertEquals(88L, first.getId());
+        assertEquals(88L, paid.getCertificateId());
+
+        IllegalStateException reuse = assertThrows(IllegalStateException.class,
+                () -> strictService.issueCertificate(10L, 21L));
+        assertTrue(reuse.getMessage().contains("certificate fee has not been received"));
     }
 }
