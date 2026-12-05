@@ -6,8 +6,9 @@ Built for the IT643 Software Design and Testing project.
 
 ## Live Application URL
 
-- **Configured production domain:** `https://elearning.bitecodes.com` (referenced in `Frontend/src/config/api.js` and `Backend/src/main/resources/application-dev.properties`).
-- **Verification status:** **NOT VERIFIED** from this environment (no live deployment test was executed). To deploy, run the Spring Boot JAR with `SPRING_PROFILES_ACTIVE=prod` (or PostgreSQL `DB_URL`/`DB_USERNAME`/`DB_PASSWORD`, `JWT_SECRET`, `APP_FRONTEND_URL`, and Razorpay/SMTP/Cloudinary secrets) behind HTTPS, and serve the `Frontend/build` static bundle with `REACT_APP_API_BASE` pointing to the backend URL.
+| Surface | URL |
+| --- | --- |
+| Web app | https://elearning.bitecodes.com |
 
 ## Team
 
