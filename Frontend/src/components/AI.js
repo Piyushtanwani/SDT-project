@@ -7,7 +7,9 @@ import { API_BASE_URL } from "../config/api";
 import { useTheme } from "../context/ThemeContext";
 
 const AI_SERVICE_URL =
-  process.env.REACT_APP_AI_SERVICE_URL || "https://ai.bitecodes.com/api/generate";
+  process.env.NODE_ENV === "production"
+    ? "https://ai.bitecodes.com/api/generate"
+    : (process.env.REACT_APP_AI_SERVICE_URL || "http://localhost:11434/api/generate");
 const AI_TIMEOUT_MS = 20000;
 
 const SUGGESTED_PROMPTS = [
@@ -274,7 +276,7 @@ const LearnWithoutLimitsAI = () => {
       const response = await fetch(AI_SERVICE_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "stable-code:3b", prompt: userMessage, stream: true }),
+        body: JSON.stringify({ model: process.env.NODE_ENV === "production" ? "stable-code:3b" : (process.env.REACT_APP_OLLAMA_MODEL || "llama3.2"), prompt: userMessage, stream: true }),
         signal: controller.signal,
       });
 
@@ -291,9 +293,9 @@ const LearnWithoutLimitsAI = () => {
 
         const chunk = decoder.decode(value, { stream: true });
         chunk.split("\n").forEach((line) => {
-          if (line.startsWith("data: ")) {
+          if (line.trim().startsWith("{") || line.startsWith("data: ")) {
             try {
-              const json = JSON.parse(line.replace("data: ", "").trim());
+              const json = JSON.parse(line.replace(/^data: /, "").trim());
               if (json?.response) {
                 const text = json.response;
                 setStreamingState(prev => {

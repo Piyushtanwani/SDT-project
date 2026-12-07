@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { BiSearch } from "react-icons/bi";
-import { DiJava, DiReact } from "react-icons/di";
-import { SiPython, SiMysql, SiMongodb, SiRust, SiCplusplus } from "react-icons/si";
+import { DiJava } from "react-icons/di";
+import { SiPython, SiRust, SiCplusplus, SiJavascript, SiGo, SiPostgresql } from "react-icons/si";
+import { FaDatabase, FaNetworkWired, FaShieldAlt, FaCloud, FaSitemap, FaServer, FaCode, FaBook } from "react-icons/fa";
 import { FaArrowRight, FaStar, FaBookOpen } from "react-icons/fa";
 import { API_BASE_URL } from "../config/api";
 
@@ -37,10 +38,17 @@ export const Courses = () => {
     python: <SiPython size={40} color="#306998" />,
     java: <DiJava size={40} color="#007396" />,
     "c++": <SiCplusplus size={40} color="#00599C" />,
-    mysql: <SiMysql size={40} color="#4479A1" />,
-    mongodb: <SiMongodb size={40} color="#47A248" />,
     rust: <SiRust size={40} color="#DEA584" />,
-    react: <DiReact size={40} color="#61DAFB" />,
+    javascript: <SiJavascript size={40} color="#F7DF1E" />,
+    go: <SiGo size={40} color="#00ADD8" />,
+    "sql & relational databases": <SiPostgresql size={40} color="#336791" />,
+    "nosql & caching": <FaDatabase size={40} color="#47A248" />,
+    "dbms & operating systems": <FaServer size={40} color="#7C3AED" />,
+    "data structures & algorithms": <FaSitemap size={40} color="#EA580C" />,
+    "computer networks": <FaNetworkWired size={40} color="#0284C7" />,
+    cybersecurity: <FaShieldAlt size={40} color="#059669" />,
+    "cloud & devops": <FaCloud size={40} color="#2563EB" />,
+    "system design & apis": <FaCode size={40} color="#9333EA" />,
   };
 
   const CourseCard = ({ course }) => {
@@ -52,7 +60,7 @@ export const Courses = () => {
           <div className="flex items-center mb-5">
             <div className="flex-shrink-0 p-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/30">
               <span className="text-indigo-600 dark:text-indigo-400">
-                {courseIcons[normalizedName] || <DiReact size={40} color="#61DAFB" />}
+                {courseIcons[normalizedName] || <FaBook size={40} color="#6366F1" />}
               </span>
             </div>
             <h2 className="ml-4 text-lg font-medium text-gray-900 dark:text-white">{course.name.trim()}</h2>

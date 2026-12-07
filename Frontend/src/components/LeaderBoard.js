@@ -2,6 +2,15 @@ import React, { useEffect, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { API_BASE_URL } from "../config/api";
 
+const demoLeaderboard = [
+  { userId: -1, userName: "Aarav Patel", courseId: -1, courseName: "Python", score: 98 },
+  { userId: -2, userName: "Ananya Shah", courseId: -2, courseName: "Java", score: 96 },
+  { userId: -3, userName: "Riya Mehta", courseId: -3, courseName: "Cybersecurity", score: 94 },
+  { userId: -4, userName: "Kabir Nair", courseId: -4, courseName: "C++", score: 92 },
+  { userId: -5, userName: "Ishita Rao", courseId: -5, courseName: "Cloud & DevOps", score: 90 },
+  { userId: -6, userName: "Dev Sharma", courseId: -6, courseName: "JavaScript", score: 88 },
+];
+
 export const LeaderBoard = () => {
   const [leaderboard, setLeaderboard] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -21,7 +30,7 @@ export const LeaderBoard = () => {
           throw new Error("unavailable");
         }
         const data = await response.json();
-        setLeaderboard(data);
+        setLeaderboard(data.length ? data : demoLeaderboard);
       } catch (err) {
         console.error("Failed to load leaderboard:", err);
         setError("The leaderboard did not respond. Check your connection and try again.");
@@ -131,7 +140,7 @@ export const LeaderBoard = () => {
             Celebrate Excellence
           </h2>
           <h1 className="text-4xl sm:text-5xl font-bold text-gray-900 dark:text-white mb-6">
-            🏆 Leaderboard
+            🏆 Leaderboard {leaderboard[0]?.userId < 0 && <span className="ml-2 text-sm font-normal text-gray-500">Sample results</span>}
           </h1>
           <p className="text-lg text-gray-700 dark:text-gray-300 max-w-xl mx-auto">
             Track the top performers and celebrate their achievements in our learning community!

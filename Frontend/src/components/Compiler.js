@@ -14,6 +14,7 @@ import { EditorView } from '@codemirror/view';
 import { keymap } from "@codemirror/view";
 import { autocompletion } from "@codemirror/autocomplete";
 import { useTheme } from "../context/ThemeContext";
+import { API_BASE_URL } from "../config/api";
 
 // Custom Themes
 const draculaTheme = createTheme({
@@ -291,6 +292,19 @@ export default function CodingPlatform() {
         setLoading(false);
         return;
       }
+    }
+
+    if (process.env.NODE_ENV !== "production" && ["python", "java"].includes(currentTab.language)) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/local-compiler/run`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ language: currentTab.language, code: currentTab.content }),
+        });
+        const data = await response.json();
+        setOutput(data.output || `Execution failed (${response.status}).`);
+      } catch (error) { setOutput(`Local compiler unavailable: ${error.message}`); }
+      setLoading(false);
+      return;
     }
 
     try {

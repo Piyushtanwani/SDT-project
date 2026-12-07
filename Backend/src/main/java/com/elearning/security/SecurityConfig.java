@@ -49,6 +49,7 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.POST, "/api/local-compiler/run").permitAll()
                         // Public authentication & onboarding endpoints
                         .requestMatchers(
                                 "/api/auth/login",
